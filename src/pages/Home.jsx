@@ -29,8 +29,11 @@ const initialNode = [
 const Home = () => {
 
     const [history, setHistory] = useState([]);
+    const [activeFlowId, setActiveFlowId] = useState(null)
+
     const [nodes, setNodes, onNodesChange] = useNodesState(initialNode);
     const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+
     const { screenToFlowPosition } = useReactFlow();
 
 
@@ -72,8 +75,19 @@ const Home = () => {
 
         const hasChatNode = nodes.some(node => node.type === 'chat');
         if (hasChatNode) {
-            console.log("Saving history");
-            setHistory((prev) => [...prev, { nodes, edges }]);
+
+            // UPDATING HERE:
+            if (activeFlowId) {
+                setHistory(prev =>
+                    prev.map(flow =>
+                        flow.id === activeFlowId ? { ...flow, nodes, edges } : flow
+                    )
+                );
+            }
+            else {
+                const newFlow = { id: nanoid(), nodes, edges };
+                setHistory(prev => [...prev, newFlow])
+            }
         }
         setNodes([
             {
@@ -83,12 +97,13 @@ const Home = () => {
             }
         ]);
         setEdges([]);
+        setActiveFlowId(null);
     }
-    
+
     return (
         <>
             <div className='sidebar-container absolute z-10'>
-                <Sidebar onNewFlow={handleNewFlow} history={history} setNodes={setNodes} setEdges={setEdges} />
+                <Sidebar onNewFlow={handleNewFlow} history={history} setHistory={setHistory} setNodes={setNodes} setEdges={setEdges} setActiveFlowId={setActiveFlowId} />
             </div>
             <div className='canvas-ground h-screen w-screen bg-[#151a28]'>
                 <FlowCanvas
