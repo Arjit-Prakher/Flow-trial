@@ -1,5 +1,7 @@
 import { Handle, Position } from "@xyflow/react";
 import { useState } from "react";
+import { generateFlowTitle } from "../../utils/llm";
+
 
 const InitialNode = () => {
 
@@ -9,18 +11,28 @@ const InitialNode = () => {
 
     const onChange = (event) => setMessage(event.target.value);
 
-    const onSubmit = (event) => {
+    const onSubmit = async (event) => {
         event.preventDefault();
-        setResponse(`You said: ${message}`);
-    }
+        if (!message.trim()) return;
+
+        setResponse("Generating title..."); 
+        try {
+            const title = await generateFlowTitle(message);
+            console.log("Flow title: ", title);
+            setResponse(`So we are going to learn about ${title}`);
+        } catch (err) {
+            setResponse("Error generating title.");
+        }
+    };
+
 
     return (
         <div className='initial-node bg-[#151a28] px-5 py-4 rounded-2xl w-150 border-4 border-sky-400 text-white'>
             {/* <Handle type="source" position={Position.Right} id="source-right" /> */}
             <Handle type="source" position={Position.Bottom} id="source-bottom" />
-            
+
             <div className='greetings mt-4'>
-                <h1 className='text-5xl bg-linear-to-r from-pink-500 to-blue-500 bg-clip-text text-transparent font-extrabold'>Welcome, suer</h1>
+                <h1 className='text-5xl bg-linear-to-r from-pink-500 to-blue-500 bg-clip-text text-transparent font-extrabold'>Welcome, User</h1>
                 <h3 className="text-xl">What should we dive into today!</h3>
             </div>
 
