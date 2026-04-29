@@ -1,17 +1,46 @@
-
 import { Handle, Position, useReactFlow } from "@xyflow/react";
 import { nanoid } from "nanoid";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { generateResponse } from "../../utils/llm";
+// import { useChat } from "../../hooks/ChatProvider";
 
 
-const ChatNode = () => {
+const ChatNode = ({ id, data }) => {
+    console.log(data);
+    // const { messages, setMessages } = useChat()
 
-    const [message, setMessage] = useState('');
-    const [response, setResponse] = useState('');
+    const { getNodes, getEdges, setNodes } = useReactFlow();
+    const [message, setMessage] = useState(data?.message || '');
+    const [response, setResponse] = useState(data?.response || '');
     const [loading, setLoading] = useState(false);
 
+    useEffect(() => {
+        if (data?.message !== undefined) setMessage(data.message);
+        if (data?.response !== undefined) setResponse(data.response);
+    }, [data.message, data.response]);
+
     const onChange = (event) => setMessage(event.target.value);
+
+    const getAncestryContext = () => {
+        const nodes = getNodes();
+        const edges = getEdges();
+        const history = [];
+        let currentNodeId = id;
+
+        while (currentNodeId) {
+            const parentEdge = edges.find((e) => e.target === currentNodeId);
+            if (!parentEdge) break;
+
+            const parentNode = nodes.find((n) => n.id === parentEdge.source);
+            if (parentNode?.data?.message && parentNode?.data?.response) {
+                history.unshift({ role: 'assistant', content: parentNode.data.response });
+                history.unshift({ role: 'user', content: parentNode.data.message });
+            }
+            currentNodeId = parentEdge.source;
+        }
+
+        return history;
+    };
 
     const onSubmit = async (event) => {
         event.preventDefault();
@@ -19,9 +48,24 @@ const ChatNode = () => {
         setResponse("Thinking...");
 
         try {
-            const aiReply = await generateResponse(message)
-            
+            const history = getAncestryContext();
+            console.log(history);
+            const aiReply = await generateResponse(message, history);
             setResponse(aiReply);
+            setNodes((nds) =>
+                nds.map((node) =>
+                    node.id === id
+                        ? { ...node, data: { ...node.data, message, response: aiReply } }
+                        : node
+                )
+            );
+
+            // setMessages((prev) => [
+            //     ...prev,
+            //     { role: "user", content: message },
+            //     { role: "assistant", content: aiReply }
+            // ]);
+
         } catch (err) {
             setResponse("Error: could not get response.");
         } finally {
@@ -36,8 +80,6 @@ const ChatNode = () => {
             <Handle type="source" position={Position.Left} id="source-left" />
             <Handle type="source" position={Position.Right} id="source-right" />
             <Handle type="source" position={Position.Bottom} id="source-bottom" />
-
-
             <div className='user-input-form mt-4'>
                 <form onSubmit={onSubmit} className='flex items-center justify-between gap-1'>
                     <input
@@ -54,88 +96,8 @@ const ChatNode = () => {
             <div className='responses mt-4'>
                 <p className="border px-4 py-2 rounded-2xl">{loading ? "Loading..." : response || "Responses will appear here..."}</p>
             </div>
-
-
         </div>
     )
 }
 
 export default ChatNode
-
-
-// import { Handle, Position, useReactFlow } from "@xyflow/react";
-// import { useState } from "react";
-// import { generateChatResponse } from "../../utils/llm";
-
-// const ChatNode = ({ id, data }) => {
-//     const [message, setMessage] = useState('');
-//     const [response, setResponse] = useState('');
-//     const { getNodes, getEdges } = useReactFlow();
-
-//     // The Tree Crawl Logic
-//     const getAncestryContext = () => {
-//         const nodes = getNodes();
-//         const edges = getEdges();
-//         const history = [];
-//         let currentNodeId = id;
-
-//         while (currentNodeId) {
-//             const parentEdge = edges.find(e => e.target === currentNodeId);
-//             if (!parentEdge) break;
-
-//             const parentNode = nodes.find(n => n.id === parentEdge.source);
-//             if (parentNode && parentNode.data?.message && parentNode.data?.response) {
-//                 // Add parent's Q&A to history
-//                 history.push({ role: 'model', content: parentNode.data.response });
-//                 history.push({ role: 'user', content: parentNode.data.message });
-//             }
-//             currentNodeId = parentEdge.source;
-//         }
-//         return history.reverse(); // Make it chronological
-//     };
-
-// const onSubmit = async (event) => {
-//     event.preventDefault();
-//     setResponse("Thinking...");
-
-//     const history = getAncestryContext();
-//     const aiResponse = await generateChatResponse(message, history);
-
-//     setResponse(aiResponse);
-
-//     // PERSISTENCE: Save into the node data so children can find it
-//     if (!data) data = {}
-//     data.message = message;
-//     data.response = aiResponse;
-// };
-
-//     return (
-//         <div className='bg-zinc-800 px-5 py-4 rounded-3xl w-80 border-4 border-pink-700 text-white'>
-//             <Handle type="target" position={Position.Top} />
-
-//             <div className='user-input-form mt-2'>
-//                 <form onSubmit={onSubmit} className='flex flex-col gap-2'>
-//                     <input
-//                         className='bg-zinc-900 border border-zinc-700 rounded-xl px-3 py-2 text-sm'
-//                         placeholder='Ask a follow-up...'
-//                         value={message}
-//                         onChange={(e) => setMessage(e.target.value)}
-//                     />
-//                     <button className='bg-pink-700 py-1 rounded-xl text-xs font-bold hover:bg-pink-600 transition-colors'>
-//                         Generate
-//                     </button>
-//                 </form>
-//             </div>
-
-//             {response && (
-//                 <div className='mt-3 text-xs bg-zinc-900/50 p-2 rounded-lg border border-zinc-700 leading-relaxed'>
-//                     {response}
-//                 </div>
-//             )}
-
-//             <Handle type="source" position={Position.Bottom} />
-//         </div>
-//     );
-// };
-
-// export default ChatNode;

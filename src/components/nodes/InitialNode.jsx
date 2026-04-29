@@ -1,34 +1,42 @@
-import { Handle, Position } from "@xyflow/react";
-import { useState } from "react";
+import { Handle, Position, useReactFlow } from "@xyflow/react";
+import { useEffect, useState } from "react";
 import { generateFlowTitle } from "../../utils/llm";
 
 
-const InitialNode = () => {
+const InitialNode = ({ id, data }) => {
 
-
-    const [message, setMessage] = useState('');
-    const [response, setResponse] = useState('');
+    const { setNodes } = useReactFlow();
+    const [message, setMessage] = useState(data?.message || '');
+    const [response, setResponse] = useState(data?.response || '');
+    const [loading, setLoading] = useState(false);
 
     const onChange = (event) => setMessage(event.target.value);
 
     const onSubmit = async (event) => {
         event.preventDefault();
-        if (!message.trim()) return;
-
-        setResponse("Generating title..."); 
+        setLoading(true);
         try {
-            const title = await generateFlowTitle(message);
-            console.log("Flow title: ", title);
-            setResponse(`So we are going to learn about ${title}`);
+            const aiReply = await generateResponse(message); // No history needed for first node
+            setResponse(aiReply);
+
+            // 4. SAVE TO GRAPH so children can crawl this node
+            setNodes((nds) =>
+                nds.map((node) =>
+                    node.id === id
+                        ? { ...node, data: { ...node.data, message, response: aiReply } }
+                        : node
+                )
+            );
         } catch (err) {
-            setResponse("Error generating title.");
+            setResponse("Error starting flow.");
+        } finally {
+            setLoading(false);
         }
-    };
+    }
 
 
     return (
         <div className='initial-node bg-[#151a28] px-5 py-4 rounded-2xl w-150 border-4 border-sky-400 text-white'>
-            {/* <Handle type="source" position={Position.Right} id="source-right" /> */}
             <Handle type="source" position={Position.Bottom} id="source-bottom" />
 
             <div className='greetings mt-4'>

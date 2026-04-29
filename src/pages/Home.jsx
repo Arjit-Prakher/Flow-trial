@@ -1,4 +1,3 @@
-
 import InitialNode from '../components/nodes/InitialNode'
 import Sidebar from '../components/Sidebar'
 import FlowCanvas from '../components/FlowCanvas'
@@ -29,7 +28,10 @@ const initialNode = [
 const Home = () => {
 
     const [history, setHistory] = useState([]);
-    const [activeFlowId, setActiveFlowId] = useState(null)
+    const [activeFlowId, setActiveFlowId] = useState(null);
+
+    // 1. ADD THIS: Active messages for the current canvas
+    const [messages, setMessages] = useState([]);
 
     const [nodes, setNodes, onNodesChange] = useNodesState(initialNode);
     const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -52,6 +54,7 @@ const Home = () => {
                     id,
                     type: 'chat',
                     position: screenToFlowPosition({ x: clientX, y: clientY }),
+                    data: { message: '', response: '' },
                     origin: [0.5, 0.0],
                 };
 
@@ -80,12 +83,13 @@ const Home = () => {
             if (activeFlowId) {
                 setHistory(prev =>
                     prev.map(flow =>
-                        flow.id === activeFlowId ? { ...flow, nodes, edges } : flow
+                        flow.id === activeFlowId
+                            ? { ...flow, nodes, edges, messages } : flow
                     )
                 );
             }
             else {
-                const newFlow = { id: nanoid(), nodes, edges };
+                const newFlow = { id: nanoid(), nodes, edges, messages, title: "New Flow" };
                 setHistory(prev => [...prev, newFlow])
             }
         }
@@ -97,13 +101,22 @@ const Home = () => {
             }
         ]);
         setEdges([]);
+        setMessages([]);
         setActiveFlowId(null);
     }
 
     return (
         <>
             <div className='sidebar-container absolute z-10'>
-                <Sidebar onNewFlow={handleNewFlow} history={history} setHistory={setHistory} setNodes={setNodes} setEdges={setEdges} setActiveFlowId={setActiveFlowId} />
+                <Sidebar
+                    onNewFlow={handleNewFlow}
+                    history={history}
+                    setHistory={setHistory}
+                    setNodes={setNodes}
+                    setEdges={setEdges}
+                    setActiveFlowId={setActiveFlowId}
+                    setMessages={setMessages} // Allow sidebar to load old messages
+                />
             </div>
             <div className='canvas-ground h-screen w-screen bg-[#151a28]'>
                 <FlowCanvas
@@ -115,7 +128,10 @@ const Home = () => {
                     onEdgesChange={onEdgesChange}
                     onConnect={onConnect}
                     onConnectEnd={onConnectEnd}
+
                     setNodes={setNodes}
+                    messages={messages}
+                    setMessages={setMessages}
                 />
 
             </div>
