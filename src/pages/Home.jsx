@@ -30,7 +30,6 @@ const Home = () => {
     const [history, setHistory] = useState([]);
     const [activeFlowId, setActiveFlowId] = useState(null);
 
-    // 1. ADD THIS: Active messages for the current canvas
     const [messages, setMessages] = useState([]);
 
     const [nodes, setNodes, onNodesChange] = useNodesState(initialNode);

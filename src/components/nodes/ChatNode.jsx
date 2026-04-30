@@ -2,17 +2,16 @@ import { Handle, Position, useReactFlow } from "@xyflow/react";
 import { nanoid } from "nanoid";
 import { useEffect, useState } from "react";
 import { generateResponse } from "../../utils/llm";
-// import { useChat } from "../../hooks/ChatProvider";
-
+import ReactMarkdown from 'react-markdown';
 
 const ChatNode = ({ id, data }) => {
-    console.log(data);
-    // const { messages, setMessages } = useChat()
 
     const { getNodes, getEdges, setNodes } = useReactFlow();
     const [message, setMessage] = useState(data?.message || '');
     const [response, setResponse] = useState(data?.response || '');
     const [loading, setLoading] = useState(false);
+
+    const [expanded, setExpanded] = useState(false);
 
     useEffect(() => {
         if (data?.message !== undefined) setMessage(data.message);
@@ -20,6 +19,7 @@ const ChatNode = ({ id, data }) => {
     }, [data.message, data.response]);
 
     const onChange = (event) => setMessage(event.target.value);
+    const isGoDisabled = loading || Boolean(response);
 
     const getAncestryContext = () => {
         const nodes = getNodes();
@@ -38,7 +38,6 @@ const ChatNode = ({ id, data }) => {
             }
             currentNodeId = parentEdge.source;
         }
-
         return history;
     };
 
@@ -49,7 +48,7 @@ const ChatNode = ({ id, data }) => {
 
         try {
             const history = getAncestryContext();
-            console.log(history);
+            // console.log(history);
             const aiReply = await generateResponse(message, history);
             setResponse(aiReply);
             setNodes((nds) =>
@@ -59,13 +58,6 @@ const ChatNode = ({ id, data }) => {
                         : node
                 )
             );
-
-            // setMessages((prev) => [
-            //     ...prev,
-            //     { role: "user", content: message },
-            //     { role: "assistant", content: aiReply }
-            // ]);
-
         } catch (err) {
             setResponse("Error: could not get response.");
         } finally {
@@ -74,7 +66,7 @@ const ChatNode = ({ id, data }) => {
     };
 
     return (
-        <div className='initial-node bg-zinc-800 px-5 py-4 rounded-3xl w-120 border-4 border-pink-700 text-white'>
+        <div className='initial-node bg-zinc-800 px-5 py-4 rounded-3xl w-140 border-4 border-pink-700 text-white'>
 
             <Handle type="target" position={Position.Top} id="target-top" />
             <Handle type="source" position={Position.Left} id="source-left" />
@@ -82,19 +74,36 @@ const ChatNode = ({ id, data }) => {
             <Handle type="source" position={Position.Bottom} id="source-bottom" />
             <div className='user-input-form mt-4'>
                 <form onSubmit={onSubmit} className='flex items-center justify-between gap-1'>
-                    <input
-                        className='border rounded-2xl px-4 py-2 w-full'
+                    <textarea
+                        rows={2}
+                        className='border rounded-2xl px-4 py-2 w-full overflow-hidden'
                         type="text"
                         placeholder='Describe your message'
                         value={message}
                         onChange={onChange}
                     />
-                    <button className='cursor-pointer px-4 py-2 rounded-2xl border bg-linear-to-r from-pink-700 to-blue-700 hover:scale-110 active:scale-90 transition-all'>Go</button>
+                    <button
+                        type="submit"
+                        disabled={isGoDisabled}
+                        className='cursor-pointer px-4 py-2 rounded-2xl border bg-linear-to-r from-pink-700 to-blue-700 hover:scale-110 active:scale-90 transition-all disabled:opacity-50 disabled:cursor-not-allowed'
+                    >Go</button>
                 </form>
             </div>
 
-            <div className='responses mt-4'>
-                <p className="border px-4 py-2 rounded-2xl">{loading ? "Loading..." : response || "Responses will appear here..."}</p>
+            <div className='nowheel responses mt-4'>
+                <div className={`markdown border px-4 py-2 rounded-2xl ${expanded ? 'max-h-80 overflow-y-auto' : 'max-h-40 overflow-hidden'} custom-scrollbar`}>
+                    <ReactMarkdown>
+                        {loading ? "Loading..." : response || "Responses will appear here..."}
+                    </ReactMarkdown>
+                </div>
+                {response && response.length > 200 && (
+                    <button
+                        onClick={() => setExpanded(!expanded)}
+                        className="mt-2 text-sm text-pink-400 hover:underline"
+                    >
+                        {expanded ? "Collapse" : "Show more"}
+                    </button>
+                )}
             </div>
         </div>
     )
